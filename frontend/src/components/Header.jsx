@@ -51,6 +51,13 @@ const Header = ({ onSearch, onUrlSearch, onSidebarToggle, sidebarOpen, searchHis
     const trimmed = text.trim();
     if (!trimmed) return;
 
+    // YouTube search (typed or a pasted link) is for signed-in users only.
+    // The fixed id keeps repeated Enter presses from stacking up toasts.
+    if (!user) {
+      toast('Please sign in first to search YouTube.', { id: 'search-needs-login', icon: '🔒' });
+      return;
+    }
+
     // Check if the user pasted a YouTube or YouTube Music URL
     const parsed = parseYouTubeUrl(trimmed);
     if (parsed) {

@@ -49,6 +49,8 @@ both server-side filters and RLS policies: remove either one and a client breaks
 
 **Guest mode.** Signed-out visitors see a curated "Master's Mix" — the favorites of
 `ab007shetty@gmail.com`, exposed read-only via an explicit RLS policy (migration 012).
+They can play those songs, but YouTube search is for signed-in users only: searching or pasting a
+link while signed out shows a "Please sign in first" toast and calls nothing.
 
 ---
 
@@ -67,7 +69,7 @@ both server-side filters and RLS policies: remove either one and a client breaks
   [LRCLIB](https://lrclib.net) and cached in the shared `lyrics` table, so a track already fetched
   on the Android app opens instantly here, and vice versa.
 - **Search** — YouTube search with infinite scroll, or paste a YouTube / YouTube Music / Shorts URL
-  to play a single track directly.
+  to play a single track directly. Signed-in users only.
 - **Synced search history** — the last searches follow you between devices; the 5 most recent are
   suggested under the search bar.
 - **Playlists** — create, rename, delete, reorder membership, and set any song's artwork as the
