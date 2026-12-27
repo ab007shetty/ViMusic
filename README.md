@@ -288,6 +288,9 @@ redirect will fail.
 
 Both halves deploy to Vercel as separate projects. `frontend/vercel.json` carries the security
 headers (CSP, HSTS, frame options) and cache policy.
+`frontend/package.json` pins Node with `engines.node` (24.x), which overrides the Vercel
+project setting: the frontend project was still set to Node 20, which Vercel has retired, and its
+builds failed until this was added.
 
 If you change the CSP, note that the service worker inherits it: its `fetch()` for thumbnails
 needs `i.ytimg.com` and `lh3.googleusercontent.com` in **`connect-src`**, not just `img-src`, and
