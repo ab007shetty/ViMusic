@@ -18,6 +18,16 @@
 
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#111827" />
+
+    <!-- Installable web app: the manifest is what lets Android offer
+         "Install", and the apple-* tags do the same job for iPhone's
+         "Add to Home Screen". The install popup is InstallPrompt.jsx. -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="ViMusic" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
     <title>ViMusic – Free Online Music &amp; Video Player</title>
     <meta name="description" content="ViMusic is a free web music player: search and stream any song or video, build playlists, favorite tracks, and pick up your listening history across devices. No installs, sign in with Google." />
     <meta name="keywords" content="music player, online music player, free music streaming, web music player, playlist maker, video player, stream music online" />

@@ -83,6 +83,13 @@ link while signed out shows a "Please sign in first" toast and calls nothing.
   while typing in an input, textarea or contenteditable, and inert until a song is loaded.
 - **Touch & desktop UX** — swipe down to minimize, scrub the progress bar from the mini player,
   an Up Next queue panel, subtitles, shuffle, and repeat (off / one / all).
+- **Install as an app** — on a phone, a bottom sheet offers to put ViMusic on the home screen
+  4 seconds after the page opens (`InstallPrompt.jsx`). Android Chrome, Edge and Samsung Internet
+  get a one-tap Install button (the browser's `beforeinstallprompt`), iPhone gets the
+  Share → Add to Home Screen steps, Firefox on Android gets its menu steps. It never shows on
+  desktop or inside the installed app, and "Not now" hides it for 14 days. The installed app
+  uses `public/manifest.webmanifest` and the green-note icons in `public/icons/`, drawn from the
+  Android app's launcher icon.
 
 ---
 

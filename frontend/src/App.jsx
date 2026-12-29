@@ -19,6 +19,7 @@ import Player from './components/Player';
 import PlaylistCard from './components/PlaylistCard';
 import SortFilter from './components/SortFilter';
 import SkeletonGrid from './components/SkeletonGrid';
+import InstallPrompt from './components/InstallPrompt';
 import { CreatePlaylistModal, EditPlaylistModal, DeletePlaylistModal } from './components/PlaylistModals';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -991,6 +992,8 @@ const AppInner = () => {
           },
         }}
       />
+
+      <InstallPrompt />
 
       {/* Playlist Modals */}
       <CreatePlaylistModal
