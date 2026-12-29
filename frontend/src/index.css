@@ -3,6 +3,12 @@
 @tailwind utilities;
 
 @layer base {
+  /* tailwind.config.js builds rounded-lg / -md / -sm from this (8px / 6px /
+     4px). Without it those classes had no corner radius at all. */
+  :root {
+    --radius: 0.5rem;
+  }
+
   * {
     @apply border-border;
   }

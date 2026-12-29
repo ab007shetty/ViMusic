@@ -67,7 +67,7 @@ const Step = ({ n, children }) => (
 );
 
 const Chip = ({ children }) => (
-  <span className="inline-flex items-center justify-center w-7 h-7 rounded-[0.5rem] bg-gray-700 text-cyan-300">
+  <span className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-gray-700 text-cyan-300">
     {children}
   </span>
 );
@@ -207,13 +207,13 @@ const InstallPrompt = () => {
             <>
               <button
                 onClick={dismiss}
-                className="flex-1 px-4 py-2.5 bg-gray-700 hover:bg-gray-600 text-white rounded-xl transition-colors font-medium"
+                className="flex-1 px-4 py-2.5 bg-gray-700 hover:bg-gray-600 text-white rounded-lg transition-colors font-medium"
               >
                 Not now
               </button>
               <button
                 onClick={install}
-                className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-green-600 hover:bg-green-700 text-white rounded-xl transition-colors font-medium"
+                className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-green-600 hover:bg-green-700 text-white rounded-lg transition-colors font-medium"
               >
                 <Download size={18} />
                 Install
@@ -222,7 +222,7 @@ const InstallPrompt = () => {
           ) : (
             <button
               onClick={dismiss}
-              className="flex-1 px-4 py-2.5 bg-green-600 hover:bg-green-700 text-white rounded-xl transition-colors font-medium"
+              className="flex-1 px-4 py-2.5 bg-green-600 hover:bg-green-700 text-white rounded-lg transition-colors font-medium"
             >
               Got it
             </button>
