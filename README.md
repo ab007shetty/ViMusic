@@ -85,11 +85,17 @@ link while signed out shows a "Please sign in first" toast and calls nothing.
   an Up Next queue panel, subtitles, shuffle, and repeat (off / one / all).
 - **Install as an app** — on a phone, a bottom sheet offers to put ViMusic on the home screen
   4 seconds after the page opens (`InstallPrompt.jsx`). Android Chrome, Edge and Samsung Internet
-  get a one-tap Install button (the browser's `beforeinstallprompt`), iPhone gets the
-  Share → Add to Home Screen steps, Firefox on Android gets its menu steps. It never shows on
-  desktop or inside the installed app, and "Not now" hides it for 14 days. The installed app
-  uses `public/manifest.webmanifest` and the green-note icons in `public/icons/`, drawn from the
-  Android app's launcher icon.
+  get a one-tap Install button (the browser's `beforeinstallprompt`). Chrome only sends that
+  after a tap and about 30 seconds on a first visit, so until then Android gets the menu steps,
+  ending in "choose Install, not Create shortcut" (picking the shortcut gives a plain bookmark
+  that opens in a browser tab), and the sheet switches to the button once the event arrives.
+  iPhone gets the Share → Add to Home Screen steps. In-app browsers (Instagram, Facebook, the
+  Google app, any Android WebView) can only make shortcuts, so they are told to open the page in
+  Chrome or Safari first. It never shows on desktop, inside the installed app, or once the app is
+  installed (the `appinstalled` event, plus `getInstalledRelatedApps()`, which is why the manifest
+  lists itself under `related_applications`), and "Not now" / "Got it" hide it for 14 days. The
+  installed app uses `public/manifest.webmanifest` and the green-note icons in `public/icons/`,
+  drawn from the Android app's launcher icon.
 
 ---
 

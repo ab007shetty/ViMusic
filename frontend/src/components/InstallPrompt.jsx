@@ -5,15 +5,26 @@ import { X, Share, SquarePlus, EllipsisVertical, Download } from 'lucide-react';
 //
 // Android Chrome / Edge / Samsung Internet fire `beforeinstallprompt` once the
 // manifest (public/manifest.webmanifest) checks out; keeping that event lets
-// the Install button open the browser's own install dialog. iPhone browsers
-// have no such event, so there the sheet shows the Share → Add to Home Screen
-// steps instead, and Firefox on Android gets its menu steps.
+// the Install button open the browser's own install dialog. Chrome holds that
+// event back on a first visit until the person has tapped the page and stayed
+// about 30 seconds, so until it arrives Android gets the menu steps instead
+// (ending in "Install, not Create shortcut", the trap that leaves people with
+// a plain bookmark), and the sheet switches to the one-tap button the moment
+// the event comes in.
 //
-// Never shown on desktop, inside the installed app, or for 14 days after
-// "Not now".
+// iPhone browsers have no such event, so there the sheet shows the Share →
+// Add to Home Screen steps. In-app browsers (Instagram, Facebook, the Google
+// app) can only ever make shortcuts, so they are told to open the page in the
+// real browser first.
+//
+// Never shown on desktop, inside the installed app, once installed, or for
+// 14 days after "Not now".
 
 const SHOW_AFTER_MS = 4000;
-const DISMISSED_KEY = 'vimusic.installPrompt.dismissedAt';
+// v2: snoozes from the first version (which showed nothing on most Android
+// visits) are not carried over.
+const DISMISSED_KEY = 'vimusic.installPrompt.v2.dismissedAt';
+const INSTALLED_KEY = 'vimusic.installPrompt.installedAt';
 const SNOOZE_MS = 14 * 24 * 60 * 60 * 1000;
 
 // The event can fire before React has mounted anything, so it is caught at
@@ -22,15 +33,32 @@ let deferredPrompt = null;
 const subscribers = new Set();
 const notify = () => subscribers.forEach((fn) => fn());
 
+const markInstalled = () => {
+  try {
+    localStorage.setItem(INSTALLED_KEY, String(Date.now()));
+  } catch {
+    // Private mode with storage off: the sheet just may show again.
+  }
+};
+
 if (typeof window !== 'undefined') {
   window.addEventListener('beforeinstallprompt', (event) => {
     // Stops Chrome's own "Add to Home screen" mini bar; this sheet replaces it.
     event.preventDefault();
     deferredPrompt = event;
+    // Chrome only offers this when the app is not on the phone, so an older
+    // "installed" note (since uninstalled) no longer applies.
+    try {
+      localStorage.removeItem(INSTALLED_KEY);
+    } catch {
+      // Storage off: nothing stored to clear.
+    }
     notify();
   });
+  // Fires for installs from the menu as well as from the Install button.
   window.addEventListener('appinstalled', () => {
     deferredPrompt = null;
+    markInstalled();
     notify();
   });
 }
@@ -41,8 +69,11 @@ const isIOS = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator
 const isAndroid = /Android/i.test(ua);
 const isMobile = isIOS || isAndroid || navigator.userAgentData?.mobile === true;
 const isAndroidFirefox = isAndroid && /Firefox/i.test(ua);
-// In-app browsers (Instagram, Facebook, LINE) can't add to the home screen.
-const isInAppBrowser = /FBAN|FBAV|Instagram|Line\//i.test(ua);
+// In-app browsers can't install anything; their "Add to Home screen" makes a
+// shortcut at best. Instagram, Facebook, LINE, the Google app (GSA), and any
+// other Android app showing the page in a WebView ("; wv)").
+const isInAppBrowser = /FBAN|FBAV|FB_IAB|Instagram|Line\/|GSA\//i.test(ua) || (isAndroid && /; wv\)/.test(ua));
+const realBrowser = isIOS ? 'Safari' : 'Chrome';
 
 const isStandalone = () =>
   window.matchMedia('(display-mode: standalone)').matches ||
@@ -50,12 +81,23 @@ const isStandalone = () =>
   window.matchMedia('(display-mode: minimal-ui)').matches ||
   navigator.standalone === true;
 
-const recentlyDismissed = () => {
-  const at = Number(localStorage.getItem(DISMISSED_KEY) || 0);
-  return Date.now() - at < SNOOZE_MS;
+const readTime = (key) => {
+  try {
+    return Number(localStorage.getItem(key) || 0);
+  } catch {
+    return 0;
+  }
 };
 
-const snooze = () => localStorage.setItem(DISMISSED_KEY, String(Date.now()));
+const recentlyDismissed = () => Date.now() - readTime(DISMISSED_KEY) < SNOOZE_MS;
+
+const snooze = () => {
+  try {
+    localStorage.setItem(DISMISSED_KEY, String(Date.now()));
+  } catch {
+    // Storage off: nothing to remember it in.
+  }
+};
 
 const Step = ({ n, children }) => (
   <li className="flex items-center gap-3 text-sm text-gray-200">
@@ -72,10 +114,15 @@ const Chip = ({ children }) => (
   </span>
 );
 
+const B = ({ children }) => <span className="font-medium text-white">{children}</span>;
+
 const InstallPrompt = () => {
-  const [eligible] = useState(() => isMobile && !isInAppBrowser && !isStandalone() && !recentlyDismissed());
+  const [eligible] = useState(() => isMobile && !isStandalone() && !recentlyDismissed());
   const [delayDone, setDelayDone] = useState(false);
   const [hasNativePrompt, setHasNativePrompt] = useState(() => !!deferredPrompt);
+  // Only hides the step-by-step modes: if the browser offers its install
+  // dialog, the app is not on the phone whatever was noted before.
+  const [installed, setInstalled] = useState(() => !!readTime(INSTALLED_KEY));
   const [closed, setClosed] = useState(false);
   const sheetRef = useRef(null);
 
@@ -85,17 +132,38 @@ const InstallPrompt = () => {
     const update = () => {
       setHasNativePrompt(!!deferredPrompt);
       if (isStandalone()) setClosed(true);
+      if (readTime(INSTALLED_KEY)) setInstalled(true);
     };
     subscribers.add(update);
     update();
+
+    // Chrome on Android stops firing the install event once the app is on the
+    // phone, which would otherwise look like "show the menu steps". The
+    // manifest lists itself under related_applications so this can ask.
+    let cancelled = false;
+    navigator.getInstalledRelatedApps?.()
+      .then((apps) => {
+        if (!cancelled && apps?.length) setInstalled(true);
+      })
+      .catch(() => {});
+
     return () => {
+      cancelled = true;
       clearTimeout(timer);
       subscribers.delete(update);
     };
   }, [eligible]);
 
-  const mode = hasNativePrompt ? 'native' : isIOS ? 'ios' : isAndroidFirefox ? 'menu' : null;
-  const visible = eligible && delayDone && !closed && mode !== null;
+  const mode = hasNativePrompt
+    ? 'native'
+    : isInAppBrowser
+      ? 'inapp'
+      : isIOS
+        ? 'ios'
+        : isAndroid
+          ? 'menu'
+          : null;
+  const visible = eligible && delayDone && !closed && mode !== null && (mode === 'native' || !installed);
 
   const dismiss = useCallback(() => {
     snooze();
@@ -111,7 +179,8 @@ const InstallPrompt = () => {
     try {
       await prompt.prompt();
       const choice = await prompt.userChoice;
-      if (choice?.outcome !== 'accepted') snooze();
+      if (choice?.outcome === 'accepted') markInstalled();
+      else snooze();
     } catch (error) {
       console.error('Install prompt failed:', error);
     }
@@ -176,29 +245,53 @@ const InstallPrompt = () => {
         </div>
 
         <p className="mt-4 text-sm text-gray-300 leading-relaxed">
-          Opens full screen like an app, without the browser bars, one tap away.
+          {mode === 'inapp'
+            ? `This app's built-in browser can only make a shortcut. Open ViMusic in ${realBrowser} to install it as an app.`
+            : 'Opens full screen like an app, without the browser bars, one tap away.'}
         </p>
 
         {mode === 'ios' && (
           <ol className="mt-4 space-y-3">
             <Step n={1}>
-              Tap <Chip><Share size={16} /></Chip> <span className="font-medium">Share</span> in the browser bar
+              Tap <Chip><Share size={16} /></Chip> <B>Share</B> in the browser bar
             </Step>
             <Step n={2}>
               Choose <Chip><SquarePlus size={16} /></Chip>
-              <span className="font-medium">Add to Home Screen</span>
+              <B>Add to Home Screen</B>
             </Step>
           </ol>
         )}
 
         {mode === 'menu' && (
+          <>
+            <ol className="mt-4 space-y-3">
+              <Step n={1}>
+                Open the browser menu <Chip><EllipsisVertical size={16} /></Chip>
+              </Step>
+              <Step n={2}>
+                <span>Tap <B>Install app</B> or <B>Add to Home screen</B></span>
+              </Step>
+              <Step n={3}>
+                <span>If asked, choose <B>Install</B>, not Create shortcut</span>
+              </Step>
+            </ol>
+            {!isAndroidFirefox && (
+              <p className="mt-3 text-xs text-gray-400">
+                No Install option? Open this page in Chrome and try again.
+              </p>
+            )}
+          </>
+        )}
+
+        {mode === 'inapp' && (
           <ol className="mt-4 space-y-3">
             <Step n={1}>
-              Open the browser menu <Chip><EllipsisVertical size={16} /></Chip>
+              Open this app&apos;s menu <Chip><EllipsisVertical size={16} /></Chip>
             </Step>
             <Step n={2}>
-              Tap <span className="font-medium">Install</span> or <span className="font-medium">Add to Home screen</span>
+              <span>Choose <B>Open in {realBrowser}</B> or <B>Open in browser</B></span>
             </Step>
+            <Step n={3}>Install ViMusic from there</Step>
           </ol>
         )}
 
