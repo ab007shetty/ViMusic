@@ -99,8 +99,11 @@ link while signed out shows a "Please sign in first" toast and calls nothing.
   the app is installed (the `appinstalled` event, plus `getInstalledRelatedApps()`, which is why
   the manifest lists itself under `related_applications`). "Not now" / "Got it" hide it for 14 days;
   × and tapping outside only close it for that visit. The installed app uses
-  `public/manifest.webmanifest` and the green-note icons in `public/icons/`, drawn from the
-  Android app's launcher icon.
+  `public/manifest.webmanifest` and the icons in `public/icons/`, which are the Android app's
+  launcher icon (the same #1DB954 background and white note, in the same place and size). The
+  maskable icon is the whole Android icon canvas, so the phone crops it exactly like the native
+  app's icon. The browser-tab icon (`public/favicon.ico`, `public/icons/icon.svg`) is the same
+  logo with rounded corners.
 
 ---
 
