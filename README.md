@@ -84,18 +84,23 @@ link while signed out shows a "Please sign in first" toast and calls nothing.
 - **Touch & desktop UX** — swipe down to minimize, scrub the progress bar from the mini player,
   an Up Next queue panel, subtitles, shuffle, and repeat (off / one / all).
 - **Install as an app** — on a phone, a bottom sheet offers to put ViMusic on the home screen
-  4 seconds after the page opens (`InstallPrompt.jsx`). Android Chrome, Edge and Samsung Internet
-  get a one-tap Install button (the browser's `beforeinstallprompt`). Chrome only sends that
-  after a tap and about 30 seconds on a first visit, so until then Android gets the menu steps,
-  ending in "choose Install, not Create shortcut" (picking the shortcut gives a plain bookmark
-  that opens in a browser tab), and the sheet switches to the button once the event arrives.
-  iPhone gets the Share → Add to Home Screen steps. In-app browsers (Instagram, Facebook, the
-  Google app, any Android WebView) can only make shortcuts, so they are told to open the page in
-  Chrome or Safari first. It never shows on desktop, inside the installed app, or once the app is
-  installed (the `appinstalled` event, plus `getInstalledRelatedApps()`, which is why the manifest
-  lists itself under `related_applications`), and "Not now" / "Got it" hide it for 14 days. The
-  installed app uses `public/manifest.webmanifest` and the green-note icons in `public/icons/`,
-  drawn from the Android app's launcher icon.
+  4 seconds after the page opens (`InstallPrompt.jsx`). Every Android browser (Chrome, Brave,
+  Edge, Samsung Internet, Opera, Firefox) gets an Install button. When the browser has sent its
+  `beforeinstallprompt`, the button opens the browser's own install dialog. Browsers built on
+  Chrome only send that after a tap and about 30 seconds on a first visit, so until then the
+  button shows that browser's own menu steps (Edge "Add to phone", Samsung "Add page to → Home
+  screen", Firefox "Add app to Home screen", Chrome/Brave/Opera "Install app", choosing Install,
+  not Create shortcut). When the event arrives the button becomes one tap, and a sheet closed with
+  × comes back once to offer it. Only Chrome (and Samsung Internet on Samsung phones) can turn the
+  site into a real app; the others add a home-screen icon that opens the site through that
+  browser. iPhone gets the Share → Add to Home Screen steps. In-app browsers (Instagram,
+  Facebook, the Google app, any Android WebView) can only make shortcuts, so they are told to open
+  the page in Chrome or Safari first. It never shows on desktop, inside the installed app, or once
+  the app is installed (the `appinstalled` event, plus `getInstalledRelatedApps()`, which is why
+  the manifest lists itself under `related_applications`). "Not now" / "Got it" hide it for 14 days;
+  × and tapping outside only close it for that visit. The installed app uses
+  `public/manifest.webmanifest` and the green-note icons in `public/icons/`, drawn from the
+  Android app's launcher icon.
 
 ---
 

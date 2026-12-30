@@ -1,16 +1,19 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { X, Share, SquarePlus, EllipsisVertical, Download } from 'lucide-react';
+import { X, Share, SquarePlus, EllipsisVertical, Ellipsis, Menu, Download } from 'lucide-react';
 
 // "Install ViMusic" bottom sheet for phone visitors.
 //
-// Android Chrome / Edge / Samsung Internet fire `beforeinstallprompt` once the
-// manifest (public/manifest.webmanifest) checks out; keeping that event lets
-// the Install button open the browser's own install dialog. Chrome holds that
-// event back on a first visit until the person has tapped the page and stayed
-// about 30 seconds, so until it arrives Android gets the menu steps instead
-// (ending in "Install, not Create shortcut", the trap that leaves people with
-// a plain bookmark), and the sheet switches to the one-tap button the moment
-// the event comes in.
+// Every Android browser (Chrome, Brave, Edge, Samsung Internet, Opera,
+// Firefox...) gets the same sheet with an Install button. Browsers built on
+// Chrome fire `beforeinstallprompt` once the manifest
+// (public/manifest.webmanifest) checks out, and keeping that event lets the
+// button open the browser's own install dialog. They hold that event back on a
+// first visit until the person has tapped the page and stayed about 30
+// seconds, which is why Chrome (visited often) had the button and a browser
+// opened for the first time did not. Until the event arrives, the Install
+// button shows that browser's own menu steps instead; when it arrives, the
+// button becomes one tap, and a sheet closed with × comes back once to offer
+// it. Firefox never sends the event, so it always gets its menu steps.
 //
 // iPhone browsers have no such event, so there the sheet shows the Share →
 // Add to Home Screen steps. In-app browsers (Instagram, Facebook, the Google
@@ -18,12 +21,13 @@ import { X, Share, SquarePlus, EllipsisVertical, Download } from 'lucide-react';
 // real browser first.
 //
 // Never shown on desktop, inside the installed app, once installed, or for
-// 14 days after "Not now".
+// 14 days after "Not now" / "Got it". × and tapping outside only close it for
+// this visit.
 
 const SHOW_AFTER_MS = 4000;
-// v2: snoozes from the first version (which showed nothing on most Android
-// visits) are not carried over.
-const DISMISSED_KEY = 'vimusic.installPrompt.v2.dismissedAt';
+// v3: snoozes from earlier versions (which had no Install button outside
+// Chrome) are not carried over.
+const DISMISSED_KEY = 'vimusic.installPrompt.v3.dismissedAt';
 const INSTALLED_KEY = 'vimusic.installPrompt.installedAt';
 const SNOOZE_MS = 14 * 24 * 60 * 60 * 1000;
 
@@ -43,10 +47,10 @@ const markInstalled = () => {
 
 if (typeof window !== 'undefined') {
   window.addEventListener('beforeinstallprompt', (event) => {
-    // Stops Chrome's own "Add to Home screen" mini bar; this sheet replaces it.
+    // Stops the browser's own "Add to Home screen" mini bar; this sheet replaces it.
     event.preventDefault();
     deferredPrompt = event;
-    // Chrome only offers this when the app is not on the phone, so an older
+    // Browsers only offer this when the app is not on the phone, so an older
     // "installed" note (since uninstalled) no longer applies.
     try {
       localStorage.removeItem(INSTALLED_KEY);
@@ -68,12 +72,46 @@ const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
 const isIOS = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
 const isAndroid = /Android/i.test(ua);
 const isMobile = isIOS || isAndroid || navigator.userAgentData?.mobile === true;
-const isAndroidFirefox = isAndroid && /Firefox/i.test(ua);
 // In-app browsers can't install anything; their "Add to Home screen" makes a
 // shortcut at best. Instagram, Facebook, LINE, the Google app (GSA), and any
 // other Android app showing the page in a WebView ("; wv)").
 const isInAppBrowser = /FBAN|FBAV|FB_IAB|Instagram|Line\/|GSA\//i.test(ua) || (isAndroid && /; wv\)/.test(ua));
 const realBrowser = isIOS ? 'Safari' : 'Chrome';
+
+const B = ({ children }) => <span className="font-medium text-white">{children}</span>;
+
+// Menu steps in each Android browser's own words. Brave and Opera pass for
+// Chrome in the user agent and use Chrome's menu wording, so they share it.
+const androidMenu = (() => {
+  if (/EdgA\//.test(ua)) {
+    return {
+      icon: <Ellipsis size={16} />,
+      steps: [<span key="a">Tap <B>Add to phone</B></span>, <span key="b">Then tap <B>Install</B></span>],
+    };
+  }
+  if (/SamsungBrowser\//.test(ua)) {
+    return {
+      icon: <Menu size={16} />,
+      steps: [<span key="a">Tap <B>Add page to</B>, then <B>Home screen</B></span>],
+    };
+  }
+  if (/Firefox/i.test(ua)) {
+    return {
+      icon: <EllipsisVertical size={16} />,
+      steps: [
+        <span key="a">Tap <B>Add app to Home screen</B> or <B>Install</B></span>,
+        <span key="b">Then tap <B>Add</B></span>,
+      ],
+    };
+  }
+  return {
+    icon: <EllipsisVertical size={16} />,
+    steps: [
+      <span key="a">Tap <B>Install app</B> or <B>Add to Home screen</B></span>,
+      <span key="b">If asked, choose <B>Install</B>, not Create shortcut</span>,
+    ],
+  };
+})();
 
 const isStandalone = () =>
   window.matchMedia('(display-mode: standalone)').matches ||
@@ -114,32 +152,37 @@ const Chip = ({ children }) => (
   </span>
 );
 
-const B = ({ children }) => <span className="font-medium text-white">{children}</span>;
-
 const InstallPrompt = () => {
   const [eligible] = useState(() => isMobile && !isStandalone() && !recentlyDismissed());
   const [delayDone, setDelayDone] = useState(false);
   const [hasNativePrompt, setHasNativePrompt] = useState(() => !!deferredPrompt);
-  // Only hides the step-by-step modes: if the browser offers its install
-  // dialog, the app is not on the phone whatever was noted before.
+  // Only hides the sheet while the browser has no install dialog to offer: if
+  // it does, the app is not on the phone whatever was noted before.
   const [installed, setInstalled] = useState(() => !!readTime(INSTALLED_KEY));
-  const [closed, setClosed] = useState(false);
+  // null: open. 'visit': × or a tap outside, closed for this visit only.
+  // 'done': Not now, Got it, Install, or now running as the app.
+  const [closed, setClosed] = useState(null);
+  const [showSteps, setShowSteps] = useState(false);
   const sheetRef = useRef(null);
 
   useEffect(() => {
     if (!eligible) return;
     const timer = setTimeout(() => setDelayDone(true), SHOW_AFTER_MS);
     const update = () => {
-      setHasNativePrompt(!!deferredPrompt);
-      if (isStandalone()) setClosed(true);
+      const has = !!deferredPrompt;
+      setHasNativePrompt(has);
+      // The one-tap install just became possible: a sheet closed with × comes
+      // back once to offer it.
+      if (has) setClosed((c) => (c === 'visit' ? null : c));
+      if (isStandalone()) setClosed('done');
       if (readTime(INSTALLED_KEY)) setInstalled(true);
     };
     subscribers.add(update);
     update();
 
-    // Chrome on Android stops firing the install event once the app is on the
-    // phone, which would otherwise look like "show the menu steps". The
-    // manifest lists itself under related_applications so this can ask.
+    // Browsers stop firing the install event once the app is on the phone,
+    // which would otherwise look like "show the Install button". The manifest
+    // lists itself under related_applications so this can ask.
     let cancelled = false;
     navigator.getInstalledRelatedApps?.()
       .then((apps) => {
@@ -161,21 +204,29 @@ const InstallPrompt = () => {
       : isIOS
         ? 'ios'
         : isAndroid
-          ? 'menu'
+          ? 'android'
           : null;
-  const visible = eligible && delayDone && !closed && mode !== null && (mode === 'native' || !installed);
+  const visible = eligible && delayDone && closed === null && mode !== null && (mode === 'native' || !installed);
+  const stepsOpen = mode === 'android' && showSteps;
+
+  const close = useCallback(() => setClosed((c) => c ?? 'visit'), []);
 
   const dismiss = useCallback(() => {
     snooze();
-    setClosed(true);
+    setClosed('done');
   }, []);
 
   const install = useCallback(async () => {
     const prompt = deferredPrompt;
-    if (!prompt) return;
+    if (!prompt) {
+      // The browser has not handed over its install dialog (yet): walk
+      // through its menu instead.
+      setShowSteps(true);
+      return;
+    }
     // A prompt event can only be used once.
     deferredPrompt = null;
-    setClosed(true);
+    setClosed('done');
     try {
       await prompt.prompt();
       const choice = await prompt.userChoice;
@@ -190,11 +241,11 @@ const InstallPrompt = () => {
     if (!visible) return;
     sheetRef.current?.focus({ preventScroll: true });
     const onKey = (e) => {
-      if (e.key === 'Escape') dismiss();
+      if (e.key === 'Escape') close();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [visible, dismiss]);
+  }, [visible, close]);
 
   if (!visible) return null;
 
@@ -202,7 +253,7 @@ const InstallPrompt = () => {
     <div className="fixed inset-0 z-[60] flex items-end justify-center sm:p-6">
       <div
         className="absolute inset-0 bg-black/60 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300"
-        onClick={dismiss}
+        onClick={close}
         aria-hidden="true"
       />
 
@@ -218,7 +269,7 @@ const InstallPrompt = () => {
         <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-gray-600" aria-hidden="true" />
 
         <button
-          onClick={dismiss}
+          onClick={close}
           aria-label="Close"
           className="absolute top-3 right-3 p-1.5 rounded-full text-gray-400 hover:text-white hover:bg-gray-700 transition-colors"
         >
@@ -262,25 +313,15 @@ const InstallPrompt = () => {
           </ol>
         )}
 
-        {mode === 'menu' && (
-          <>
-            <ol className="mt-4 space-y-3">
-              <Step n={1}>
-                Open the browser menu <Chip><EllipsisVertical size={16} /></Chip>
-              </Step>
-              <Step n={2}>
-                <span>Tap <B>Install app</B> or <B>Add to Home screen</B></span>
-              </Step>
-              <Step n={3}>
-                <span>If asked, choose <B>Install</B>, not Create shortcut</span>
-              </Step>
-            </ol>
-            {!isAndroidFirefox && (
-              <p className="mt-3 text-xs text-gray-400">
-                No Install option? Open this page in Chrome and try again.
-              </p>
-            )}
-          </>
+        {stepsOpen && (
+          <ol className="mt-4 space-y-3" aria-live="polite">
+            <Step n={1}>
+              Open the browser menu <Chip>{androidMenu.icon}</Chip>
+            </Step>
+            {androidMenu.steps.map((step, i) => (
+              <Step key={i} n={i + 2}>{step}</Step>
+            ))}
+          </ol>
         )}
 
         {mode === 'inapp' && (
@@ -296,7 +337,7 @@ const InstallPrompt = () => {
         )}
 
         <div className="mt-5 flex gap-3">
-          {mode === 'native' ? (
+          {mode === 'native' || (mode === 'android' && !stepsOpen) ? (
             <>
               <button
                 onClick={dismiss}
