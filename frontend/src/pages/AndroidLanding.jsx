@@ -7,10 +7,16 @@ import './AndroidLanding.css';
 gsap.registerPlugin(ScrollTrigger);
 
 // Direct APK so the download starts on click instead of landing people on a
-// releases page. Pinned to a version by nature — the app updates itself OTA.
-const APK_URL = 'https://github.com/ab007shetty/ViMusicAndroid/releases/download/v1.0.3/ViMusic-release-1.0.3.apk';
+// releases page. The newest release comes from /api/android-release, which
+// asks GitHub, so publishing a release updates this page by itself. This copy
+// is only what shows until that answers, or if it can't: it never needs
+// bumping, it just keeps the page working while GitHub is unreachable.
+const FALLBACK_RELEASE = {
+  version: '1.0.5',
+  apkUrl: 'https://github.com/ab007shetty/ViMusicAndroid/releases/download/v1.0.5/ViMusic-release-1.0.5.apk',
+};
+const RELEASE_LINK_PREFIX = 'https://github.com/ab007shetty/ViMusicAndroid/releases/';
 const RELEASES_URL = 'https://github.com/ab007shetty/ViMusicAndroid/releases/latest';
-const VERSION = '1.0.3';
 const SOURCE_URL = 'https://github.com/ab007shetty/ViMusicAndroid';
 const WEB_APP_URL = 'https://vimusic.vercel.app/';
 const AUTHOR_URL = 'https://abshetty.com';
@@ -76,7 +82,34 @@ const FEATURES = [
   },
 ];
 
+// Only accepts a plain version number and a link into this repo's releases,
+// so a bad answer can't put anything else behind the download button.
+const useLatestRelease = () => {
+  const [release, setRelease] = useState(FALLBACK_RELEASE);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch('/api/android-release', { signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (
+          data
+          && /^\d+(\.\d+){1,3}$/.test(data.version)
+          && typeof data.apkUrl === 'string'
+          && data.apkUrl.startsWith(RELEASE_LINK_PREFIX)
+        ) {
+          setRelease({ version: data.version, apkUrl: data.apkUrl });
+        }
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
+
+  return release;
+};
+
 const AndroidLanding = () => {
+  const release = useLatestRelease();
   const [activeFeature, setActiveFeature] = useState(0);
   const rootRef = useRef(null);
   const heroRef = useRef(null);
@@ -246,7 +279,7 @@ const AndroidLanding = () => {
     <div className="al" ref={rootRef}>
       <a className="al-badge" href={WEB_APP_URL}>
         <span className="al-badge-dot" aria-hidden="true" />
-        ViMusic <em>v{VERSION}</em>
+        ViMusic <em>v{release.version}</em>
       </a>
 
       <nav className="al-rail" aria-label="Sections">
@@ -272,11 +305,11 @@ const AndroidLanding = () => {
               already on your phone — with nothing to subscribe to.
             </p>
             <div className="al-actions">
-              <a className="al-cta" href={APK_URL}>
+              <a className="al-cta" href={release.apkUrl}>
                 Download the APK
               </a>
               <span className="al-meta">
-                v{VERSION} · updates itself once installed
+                v{release.version} · updates itself once installed
                 <br />
                 <a href={RELEASES_URL} target="_blank" rel="noopener noreferrer">All releases</a>
               </span>
@@ -357,8 +390,8 @@ const AndroidLanding = () => {
               One tap starts the download. Once it's installed the app checks for
               new versions on its own, so this is the only time you'll come here.
             </p>
-            <a className="al-cta" href={APK_URL}>
-              Download ViMusic {VERSION}
+            <a className="al-cta" href={release.apkUrl}>
+              Download ViMusic {release.version}
             </a>
 
             <ul className="al-steps">

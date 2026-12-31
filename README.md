@@ -317,6 +317,13 @@ If you change the CSP, note that the service worker inherits it: its `fetch()` f
 needs `i.ytimg.com` and `lh3.googleusercontent.com` in **`connect-src`**, not just `img-src`, and
 registering it needs `worker-src 'self'`.
 
+The `/android` download page reads the newest Android release from `frontend/api/android-release.js`,
+the frontend project's one function. It asks GitHub for the latest release of
+`ab007shetty/ViMusicAndroid` and the CDN keeps the answer for five minutes, so publishing a release
+there updates the page's version and APK link by itself. If GitHub's API refuses, it follows the
+`/releases/latest` redirect instead; if GitHub is unreachable, the page keeps the release built
+into `AndroidLanding.jsx`.
+
 ---
 
 ## Known gaps
